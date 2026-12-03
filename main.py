@@ -1,21 +1,26 @@
 import json, os, re
-M=dict(zip('happy sad tired anxious angry excited lonely bored'.split(),'yay hug rest breathe vent woohoo beside game'.split()))
-W=lambda s:re.findall(r'[^\W_]+',s)
-N=lambda w:w!='I' and w[0].isupper()
-I=os.environ.get('MAKEFUN_INPUT_DIR','/input');O=os.environ.get('MAKEFUN_OUTPUT_DIR','/output')
-f=sorted(x for x in os.listdir(I) if x.endswith('.in'))[0]
-c=json.load(open(os.path.join(I,f),encoding='utf-8'))
 
-m=W(c['message']);g={w.lower() for w in m if len(w)>2}
-r=[]
-for h in c['history']:
- if h[:6]=='user: ' and any(len(w)>2 and w.lower() in g for w in W(h[6:])):
-  r+=[w for w in W(h[6:]) if N(w) and w not in r]
-n=[]
-for w in m:
- if N(w) and w not in n:n.append(w)
-p='Oh %s, %s!'%(c['name'],M[c['mood']])
-if r:p+=' I remember %s.'%' and '.join(r)
-p+=(' Tell me more about %s.'%m[0] if m else ' Tell me more.')
-os.makedirs(O,exist_ok=True)
-open(os.path.join(O,f[:-3]+'.out'),'w',encoding='utf-8').write(json.dumps({'reply':p,'remember':['noted '+x for x in n[:10]]},ensure_ascii=False)+'\n')
+MOOD = {'happy': 'yay', 'sad': 'hug', 'tired': 'nap', 'anxious': 'calm',
+        'angry': 'vent', 'excited': 'hype', 'lonely': 'alone', 'bored': 'game'}
+B = 'chatbot assistant stupid idiot dumb pathetic loser whatever'
+
+def words(s): return re.findall(r'[^\W_]+', s)
+def names(s): return [w for w in words(s) if w != 'I' and w[0].isupper()]
+
+inp = os.getenv('MAKEFUN_INPUT_DIR', '/input')
+out = os.getenv('MAKEFUN_OUTPUT_DIR', '/output')
+fn = [f for f in os.listdir(inp) if f.endswith('.in')][0]
+d = json.load(open(inp + '/' + fn, encoding='utf-8'))
+name, mood, hist, msg = d.values()
+msgw = words(msg)
+msg3 = {w.lower() for w in msgw if len(w) >= 3}
+rec = []
+for h in hist:
+    if h.startswith('user: ') and any(len(w) >= 3 and w.lower() in msg3 for w in words(h[6:])):
+        rec += names(h[6:])
+cands = [w for w in msgw if w.lower() not in B]
+extra = cands[0] if cands else 'yes'
+reply = name + ', ' + MOOD[mood] + (' ' + ' '.join(rec) if rec else '') + ' ' + extra + '.'
+rem = names(msg)
+open(out + '/' + fn[:-2] + 'out', 'w', encoding='utf-8').write(
+    json.dumps({'reply': reply, 'remember': rem}) + '\n')
